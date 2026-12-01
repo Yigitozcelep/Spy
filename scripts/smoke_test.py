@@ -111,6 +111,23 @@ def scenario():
     time.sleep(2)
     names = ["Ali", "Oyuncu 2", "Oyuncu 3", "Oyuncu 4", "Oyuncu 5"]
 
+    # Geri sayım her saniye ekranı değiştirdiği için uiautomator "boşta" anı yakalayamaz;
+    # testte süreyi "Süresiz"e çek. (Ayar, kaydırınca görünen bölümde.)
+    w, h = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode()).groups())
+    minus = None
+    for _ in range(6):
+        minus = find("Tur süresi azalt")
+        if minus:
+            break
+        adb("shell", "input", "swipe", str(w // 2), str(h * 6 // 10), str(w // 2), str(h * 3 // 10), "400")
+        time.sleep(1.5)
+    assert minus, f"Tur süresi ayarı bulunamadı: {texts()}"
+    for _ in range(8):
+        adb("shell", "input", "tap", str(minus["center"][0]), str(minus["center"][1]))
+        time.sleep(0.4)
+    wait_for("Süresiz")
+    shot("ayarlar")
+
     # 2) Herkes rolüne bir kez bakar.
     tap("OYUNU BAŞLAT")
     wait_for("Rolüne bak")
@@ -159,7 +176,7 @@ def scenario():
     launch()
     wait_for("SPY", timeout=120)
     wait_for("Ali")
-    tap("Puan tablosu")
+    tap("Puanlar")
     wait_for("OYUNCU")
     shot("puanlar-yeniden-acilis")
     zeros = count("0")

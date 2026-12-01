@@ -36,7 +36,7 @@ export function ResultScreen({ players, round, onResult }: Props) {
         <View style={[styles.card, styles.spyCard]}>
           <Text style={styles.label}>{plural ? `CASUSLAR (${spies.length})` : 'CASUS'}</Text>
           {spies.map(entry => (
-            <Text key={entry.player.id} style={styles.spyName}>
+            <Text key={entry.player.id} style={styles.spyName} numberOfLines={1} adjustsFontSizeToFit>
               {entry.name}
             </Text>
           ))}
@@ -63,12 +63,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    padding: 22,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     alignItems: 'center',
   },
   spyCard: { borderColor: colors.spy, backgroundColor: colors.spyDark },
   label: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
-  location: { color: colors.accent, fontSize: 32, fontWeight: '900', textAlign: 'center', marginTop: 8 },
+  location: { color: colors.accent, fontSize: 30, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   category: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 6, opacity: 0.85 },
   spyName: { color: colors.text, fontSize: 30, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   bottom: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12, gap: 10 },

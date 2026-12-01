@@ -230,7 +230,7 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button label="Puan tablosu" variant="secondary" onPress={onShowScores} />
+        <Button label="Puanlar" variant="secondary" onPress={onShowScores} />
         <Button label="OYUNU BAŞLAT" onPress={onStart} disabled={enabledCount === 0} style={styles.startButton} />
       </View>
     </Screen>

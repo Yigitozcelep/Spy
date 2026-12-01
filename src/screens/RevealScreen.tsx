@@ -55,7 +55,9 @@ export function RevealScreen({ players, round, settings, onBegin, onCancel }: Pr
         <Screen style={styles.center}>
           <View style={styles.centerBody}>
             <Text style={styles.overline}>TELEFON ŞU AN KİMDE?</Text>
-            <Text style={styles.bigName}>{name}</Text>
+            <Text style={styles.bigName} numberOfLines={1} adjustsFontSizeToFit>
+              {name}
+            </Text>
             <Text style={styles.paragraph}>
               Bu sen değilsen geri dön. Sensen, ekranı kimsenin görmediğinden emin ol ve rolüne bak. Rolünü yalnızca
               bir kez görebilirsin.
@@ -76,7 +78,9 @@ export function RevealScreen({ players, round, settings, onBegin, onCancel }: Pr
           {isSpy ? (
             <View style={styles.roleCard}>
               <Text style={styles.roleLabel}>ROLÜN</Text>
-              <Text style={styles.spyTitle}>CASUSSUN</Text>
+              <Text style={styles.spyTitle} numberOfLines={1} adjustsFontSizeToFit>
+                CASUSSUN
+              </Text>
               <Text style={styles.roleText}>Mekânı bilmiyorsun. Belli etmeden nerede olduğunuzu bulmaya çalış.</Text>
               <View style={styles.divider} />
               <Text style={styles.roleLabel}>İPUCU · KATEGORİ</Text>
@@ -190,12 +194,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    padding: 24,
+    paddingVertical: 24,
+    paddingHorizontal: 18,
     alignItems: 'center',
   },
   roleLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
-  spyTitle: { color: colors.spy, fontSize: 42, fontWeight: '900', letterSpacing: 2, marginTop: 8, textAlign: 'center' },
-  locationTitle: { color: colors.accent, fontSize: 34, fontWeight: '900', marginTop: 8, textAlign: 'center' },
+  spyTitle: { color: colors.spy, fontSize: 40, fontWeight: '900', letterSpacing: 1, marginTop: 8, textAlign: 'center' },
+  locationTitle: { color: colors.accent, fontSize: 30, fontWeight: '900', marginTop: 8, textAlign: 'center' },
   roleText: { color: colors.text, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12, opacity: 0.85 },
   divider: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 18 },
   categoryText: { color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 6, textAlign: 'center' },

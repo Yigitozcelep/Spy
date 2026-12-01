@@ -86,7 +86,10 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
 
         {hasTimer ? (
           <View style={styles.timerBox}>
-            <Text style={[styles.timer, timeUp && styles.timerUp, paused && styles.timerPaused]}>
+            <Text
+              style={[styles.timer, timeUp && styles.timerUp, paused && styles.timerPaused]}
+              numberOfLines={1}
+              adjustsFontSizeToFit>
               {formatTime(remaining)}
             </Text>
             <Text style={[styles.timerHint, timeUp && styles.timerUp]}>
