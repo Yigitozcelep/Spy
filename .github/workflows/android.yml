@@ -1,0 +1,106 @@
+name: Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK derle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Tip kontrolü ve testler
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Release APK derle
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Derleme hatasını özetle
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle.log" ]; then
+            msg=$(grep -n -m1 -A40 -E "FAILURE:|What went wrong|^e: |error:" "$RUNNER_TEMP/gradle.log" | cut -c1-300 | head -60)
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\n'/'%0A'}"; msg="${msg//$'\r'/'%0D'}"
+            echo "::error title=Gradle::$msg"
+          fi
+
+      - name: APK'yı adlandır
+        run: cp android/app/build/outputs/apk/release/app-release.apk spy.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spy-apk
+          path: spy.apk
+
+      - name: "Sürüm olarak yayınla (releases/latest)"
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Telefonda bu sayfadan **spy.apk** dosyasını indirip aç. Derleme: ${GITHUB_SHA::7} (#${GITHUB_RUN_NUMBER})"
+          if gh release view latest >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release upload latest spy.apk --clobber
+            gh release edit latest --notes "$notes"
+          else
+            gh release create latest spy.apk --title "Spy – son sürüm" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+
+  smoke:
+    name: Emülatörde duman testi
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: spy-apk
+
+      - name: KVM'i etkinleştir
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: python3 scripts/smoke_test.py spy.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screens
+          path: smoke-out
+          if-no-files-found: ignore
