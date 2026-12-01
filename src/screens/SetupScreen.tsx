@@ -118,7 +118,7 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
                 {settings.randomSpies
                   ? randomMin === randomMax
                     ? `Bu oyuncu sayısında ${randomMin} casus olur`
-                    : `Her tur ${randomMin}–${randomMax} arası, kimse bilmez`
+                    : `Her tur ${randomMin}–${randomMax} casus; kaç tane olduğunu kimse bilmez`
                   : `En fazla ${spyMax}`}
               </Text>
             </View>
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  playerInput: { flex: 1, color: colors.text, fontSize: 17, paddingVertical: 10, paddingHorizontal: 0 },
+  playerInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: 17, paddingVertical: 10, paddingHorizontal: 0 },
   removeButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   removeText: { color: colors.muted, fontSize: 16 },
   hidden: { opacity: 0 },

@@ -87,9 +87,73 @@ def launch():
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 
 
+def count(label):
+    return sum(1 for n in dump() if n["text"] == label or n["desc"] == label)
+
+
 def scenario():
-    wait_for("SPY", timeout=90)
-    shot("ana-ekran")
+    # 1) Kurulum ekranı: ilk oyuncuya isim yaz.
+    wait_for("SPY", timeout=120)
+    shot("kurulum")
+    tap("1. oyuncunun adı")
+    adb("shell", "input", "text", "Ali")
+    adb("shell", "input", "keyevent", "66")  # Enter: klavyeyi kapatır
+    time.sleep(2)
+    names = ["Ali", "Oyuncu 2", "Oyuncu 3", "Oyuncu 4", "Oyuncu 5"]
+
+    # 2) Herkes rolüne bir kez bakar.
+    tap("OYUNU BAŞLAT")
+    wait_for("Rolüne bak")
+    shot("isimler")
+    spies = []
+    location = None
+    for name in names:
+        tap(name)
+        tap("Rolümü göster")
+        wait_for("Gördüm, gizle")
+        seen = texts()
+        if "CASUSSUN" in seen:
+            spies.append(name)
+            shot("rol-casus")
+        else:
+            here = seen[seen.index("MEKÂN") + 1]
+            assert location in (None, here), f"Oyuncular farklı mekân gördü: {location} / {here}"
+            if location is None:
+                shot("rol-oyuncu")
+            location = here
+        tap("Gördüm, gizle")
+    assert len(spies) == 1, f"1 casus bekleniyordu: {spies}"
+    wait_for("Herkes rolünü gördü")
+    # Bakılmış bir isme tekrar dokunmak hiçbir şey açmamalı.
+    tap(names[0])
+    assert find("Rolümü göster") is None, "Bakılmış isim ikinci kez açılabildi"
+
+    # 3) Tur, sonuç ve puan tablosu.
+    tap("Turu başlat")
+    wait_for("TUR SÜRÜYOR")
+    shot("tur")
+    tap("Turu bitir ve casusu açıkla")
+    tap("Açıkla")
+    wait_for("TUR BİTTİ")
+    shot("sonuc")
+    seen = texts()
+    assert location in seen and spies[0] in seen, f"Sonuç ekranı tutarsız: {seen}"
+    tap("Casus kazandı")
+    wait_for("Puan tablosu")
+    wait_for("+1")
+    shot("puanlar")
+
+    # 4) Uygulama kapatılıp açılınca isimler ve puanlar yerinde olmalı.
+    time.sleep(2)
+    adb("shell", "am", "force-stop", PKG)
+    launch()
+    wait_for("SPY", timeout=120)
+    wait_for("Ali")
+    tap("Puan tablosu")
+    wait_for("OYUNCU")
+    shot("puanlar-yeniden-acilis")
+    zeros = count("0")
+    assert zeros == 4, f"Puanlar kalıcı değil (0 puanlı oyuncu sayısı: {zeros}): {texts()}"
 
 
 def main():

@@ -77,7 +77,7 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
   );
   const firstName = displayName(players[firstIndex], firstIndex);
   const categoryLocations = CATEGORIES.find(c => c.id === round.categoryId)?.locations ?? [];
-  const spyCountText = settings.randomSpies ? 'Casus sayısı bilinmiyor' : `${round.spyIds.length} casus`;
+  const spyCountText = settings.randomSpies ? '? casus' : `${round.spyIds.length} casus`;
 
   return (
     <Screen>

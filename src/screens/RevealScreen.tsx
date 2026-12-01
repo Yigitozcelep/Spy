@@ -74,7 +74,7 @@ export function RevealScreen({ players, round, settings, onBegin, onCancel }: Pr
         <View style={styles.centerBody}>
           <Text style={styles.overline}>{name}</Text>
           {isSpy ? (
-            <View style={[styles.roleCard, styles.spyCard]}>
+            <View style={styles.roleCard}>
               <Text style={styles.roleLabel}>ROLÜN</Text>
               <Text style={styles.spyTitle}>CASUSSUN</Text>
               <Text style={styles.roleText}>Mekânı bilmiyorsun. Belli etmeden nerede olduğunuzu bulmaya çalış.</Text>
@@ -193,7 +193,6 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
   },
-  spyCard: { borderColor: colors.spy, backgroundColor: colors.spyDark },
   roleLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
   spyTitle: { color: colors.spy, fontSize: 42, fontWeight: '900', letterSpacing: 2, marginTop: 8, textAlign: 'center' },
   locationTitle: { color: colors.accent, fontSize: 34, fontWeight: '900', marginTop: 8, textAlign: 'center' },
