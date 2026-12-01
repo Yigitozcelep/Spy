@@ -1,19 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
-import { CATEGORIES } from '../data/locations';
-import { Player, Round, Settings, displayName } from '../game';
-import { Button, Card, ConfirmDialog, Screen, colors } from '../ui';
+import { Player, Round, Settings, categoryById, displayName } from '../game';
+import { Avatar, Button, Card, ConfirmDialog, FadeIn, ProgressBar, Screen, colors } from '../ui';
 
 type Props = {
   players: Player[];
   round: Round;
   settings: Settings;
-  /** Tur biter, casus ve mekân açıklanır. */
+  /** Tur biter, casus ve kelime açıklanır. */
   onEnd: () => void;
   onCancel: () => void;
 };
 
-function formatTime(ms: number): string {
+export function formatTime(ms: number): string {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
@@ -30,20 +29,21 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
   const [runningSince, setRunningSince] = useState<number | null>(() => (hasTimer ? Date.now() : null));
   const [now, setNow] = useState(() => Date.now());
   const [dialog, setDialog] = useState<'end' | 'cancel' | null>(null);
-  const [showLocations, setShowLocations] = useState(false);
+  const [showWords, setShowWords] = useState(false);
   const buzzed = useRef(false);
 
   const remaining = runningSince === null ? remainingAtStart : Math.max(0, remainingAtStart - (now - runningSince));
   const timeUp = hasTimer && remaining <= 0;
   const paused = hasTimer && runningSince === null && !timeUp;
+  const lastMinute = hasTimer && !timeUp && remaining <= 60_000;
 
   useEffect(() => {
-    if (runningSince === null) {
+    if (runningSince === null || timeUp) {
       return;
     }
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [runningSince]);
+  }, [runningSince, timeUp]);
 
   useEffect(() => {
     if (timeUp && !buzzed.current) {
@@ -76,8 +76,10 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
     players.findIndex(p => p.id === round.firstPlayerId),
   );
   const firstName = displayName(players[firstIndex], firstIndex);
-  const categoryLocations = CATEGORIES.find(c => c.id === round.categoryId)?.locations ?? [];
+  const category = categoryById(round.categoryId);
+  const categoryWords = category?.words ?? [];
   const spyCountText = settings.randomSpies ? '? casus' : `${round.spyIds.length} casus`;
+  const timerColor = timeUp || lastMinute ? colors.spy : colors.accent;
 
   return (
     <Screen>
@@ -87,11 +89,14 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
         {hasTimer ? (
           <View style={styles.timerBox}>
             <Text
-              style={[styles.timer, timeUp && styles.timerUp, paused && styles.timerPaused]}
+              style={[styles.timer, (timeUp || lastMinute) && styles.timerUp, paused && styles.timerPaused]}
               numberOfLines={1}
               adjustsFontSizeToFit>
               {formatTime(remaining)}
             </Text>
+            <View style={styles.timerBar}>
+              <ProgressBar value={totalMs === 0 ? 0 : remaining / totalMs} color={timerColor} />
+            </View>
             <Text style={[styles.timerHint, timeUp && styles.timerUp]}>
               {timeUp ? 'Süre doldu! Oylama zamanı.' : paused ? 'Duraklatıldı' : 'Kalan süre'}
             </Text>
@@ -111,42 +116,51 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
           </View>
         )}
 
-        <Card style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>İlk soruyu soran</Text>
-            <Text style={styles.infoValue}>{firstName}</Text>
-          </View>
-          <View style={[styles.infoRow, styles.infoDivider]}>
-            <Text style={styles.infoLabel}>Oyuncular</Text>
-            <Text style={styles.infoValue}>
-              {players.length} kişi · {spyCountText}
-            </Text>
-          </View>
-          {settings.spySeesCategory ? (
-            <View style={[styles.infoRow, styles.infoDivider]}>
-              <Text style={styles.infoLabel}>Kategori</Text>
-              <Text style={styles.infoValue}>{round.categoryName}</Text>
+        <FadeIn>
+          <Card style={styles.infoCard}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>İlk soruyu soran</Text>
+              <View style={styles.firstPlayer}>
+                <Avatar name={firstName} index={firstIndex} size={26} />
+                <Text style={styles.infoValue} numberOfLines={1}>
+                  {firstName}
+                </Text>
+              </View>
             </View>
-          ) : null}
-        </Card>
+            <View style={[styles.infoRow, styles.infoDivider]}>
+              <Text style={styles.infoLabel}>Oyuncular</Text>
+              <Text style={styles.infoValue}>
+                {players.length} kişi · {spyCountText}
+              </Text>
+            </View>
+            {settings.spySeesCategory ? (
+              <View style={[styles.infoRow, styles.infoDivider]}>
+                <Text style={styles.infoLabel}>Kategori</Text>
+                <Text style={styles.infoValue}>
+                  {category?.emoji ?? ''} {round.categoryName}
+                </Text>
+              </View>
+            ) : null}
+          </Card>
+        </FadeIn>
 
         <Text style={styles.howTo}>
-          Sırayla birbirinize mekânla ilgili sorular sorun. Casus mekânı tahmin etmeye, diğerleri casusu bulmaya
-          çalışır.
+          Sırayla birbirinize gizli kelimeyle ilgili sorular sorun. Casus kelimeyi tahmin etmeye, diğerleri casusu
+          bulmaya çalışır.
         </Text>
 
         {settings.spySeesCategory ? (
-          <View style={styles.locations}>
+          <View style={styles.words}>
             <Button
-              label={showLocations ? 'Mekân listesini gizle' : 'Bu kategorideki mekânları göster'}
+              label={showWords ? 'Kelime listesini gizle' : 'Bu kategorideki kelimeleri göster'}
               variant="secondary"
-              onPress={() => setShowLocations(v => !v)}
+              onPress={() => setShowWords(v => !v)}
             />
-            {showLocations ? (
-              <Card style={styles.locationList}>
-                {categoryLocations.map(location => (
-                  <Text key={location} style={styles.locationItem}>
-                    {location}
+            {showWords ? (
+              <Card style={styles.wordList}>
+                {categoryWords.map(word => (
+                  <Text key={word} style={styles.wordItem}>
+                    {word}
                   </Text>
                 ))}
               </Card>
@@ -163,7 +177,7 @@ export function PlayScreen({ players, round, settings, onEnd, onCancel }: Props)
       <ConfirmDialog
         visible={dialog === 'end'}
         title="Casus açıklansın mı?"
-        message="Mekân ve casus herkese gösterilir. Önce oylamayı ya da casusun tahminini bitirin."
+        message="Gizli kelime ve casus herkese gösterilir. Önce oylamayı ya da casusun tahminini bitirin."
         confirmLabel="Açıkla"
         onConfirm={onEnd}
         onCancel={() => setDialog(null)}
@@ -195,6 +209,7 @@ const styles = StyleSheet.create({
   },
   timerPaused: { color: colors.muted },
   timerUp: { color: colors.spy },
+  timerBar: { alignSelf: 'stretch', marginTop: 4, marginBottom: 12, paddingHorizontal: 24 },
   noTimer: { color: colors.text, fontSize: 38, fontWeight: '900' },
   timerHint: { color: colors.muted, fontSize: 15, fontWeight: '600', marginTop: 2 },
   pauseButton: { marginTop: 14, minWidth: 160 },
@@ -208,10 +223,11 @@ const styles = StyleSheet.create({
   },
   infoLabel: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   infoValue: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  firstPlayer: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   howTo: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 16 },
-  locations: { marginTop: 18 },
-  locationList: { marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  locationItem: {
+  words: { marginTop: 18 },
+  wordList: { marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  wordItem: {
     color: colors.text,
     fontSize: 14,
     paddingHorizontal: 10,

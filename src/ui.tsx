@@ -1,24 +1,100 @@
-import React from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export const colors = {
-  bg: '#0F1115',
-  surface: '#1A1D24',
-  surfaceHigh: '#252A35',
-  border: '#313745',
-  text: '#F2F3F5',
+  bg: '#0E1014',
+  surface: '#181B22',
+  surfaceHigh: '#232834',
+  border: '#2F3543',
+  text: '#F4F5F7',
   muted: '#9AA1AE',
+  faint: '#5E6676',
   accent: '#F5B83D',
+  accentSoft: '#3A2E10',
   onAccent: '#1B1503',
-  spy: '#EF4444',
+  spy: '#F0524F',
   spyDark: '#3A1518',
   good: '#34C77B',
   goodDark: '#12301F',
 };
 
+/** Oyunculara sırayla verilen avatar renkleri. */
+export const AVATAR_COLORS = ['#F5B83D', '#5B9DF9', '#34C77B', '#EF6A6A', '#B48CF2', '#3CC8C8', '#F28B4B', '#E879B9'];
+
+export function avatarColor(index: number): string {
+  return AVATAR_COLORS[((index % AVATAR_COLORS.length) + AVATAR_COLORS.length) % AVATAR_COLORS.length];
+}
+
+/** İsmin baş harfi (Türkçe büyük harf kurallarıyla). */
+export function initialOf(name: string): string {
+  const first = Array.from(name.trim())[0] ?? '?';
+  if (first === 'i') {
+    return 'İ';
+  }
+  if (first === 'ı') {
+    return 'I';
+  }
+  return first.toUpperCase();
+}
+
 export function Screen({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <SafeAreaView style={[styles.screen, style]}>{children}</SafeAreaView>;
+}
+
+/** Ekrana gelirken hafifçe belirip yukarı kayan sarmalayıcı. */
+export function FadeIn({
+  children,
+  style,
+  delay = 0,
+  pop = false,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  delay?: number;
+  /** Kayma yerine hafif büyüme efekti (rol kartı için). */
+  pop?: boolean;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 280,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, delay]);
+  const transform = pop
+    ? [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }]
+    : [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }];
+  return <Animated.View style={[style, { opacity: progress, transform }]}>{children}</Animated.View>;
+}
+
+export function Avatar({ name, index, size = 36, dimmed = false }: { name: string; index: number; size?: number; dimmed?: boolean }) {
+  const color = avatarColor(index);
+  return (
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: dimmed ? colors.surfaceHigh : color },
+      ]}>
+      <Text style={[styles.avatarText, { fontSize: size * 0.44, color: dimmed ? colors.faint : colors.onAccent }]}>
+        {initialOf(name)}
+      </Text>
+    </View>
+  );
+}
+
+export function ProgressBar({ value, color = colors.accent }: { value: number; color?: string }) {
+  const clamped = Math.max(0, Math.min(1, value));
+  return (
+    <View style={styles.progressTrack} accessibilityRole="progressbar">
+      <View style={[styles.progressFill, { width: `${clamped * 100}%`, backgroundColor: color }]} />
+    </View>
+  );
 }
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -52,9 +128,11 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      android_ripple={variant === 'ghost' ? undefined : { color: 'rgba(255,255,255,0.18)' }}
       style={({ pressed }) => [
         styles.button,
         big && styles.buttonBig,
@@ -94,16 +172,20 @@ export function Stepper({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name} azalt`}
+        accessibilityState={{ disabled: !canDec }}
         disabled={!canDec}
         onPress={() => onChange(value - 1)}
         hitSlop={6}
         style={({ pressed }) => [styles.stepButton, pressed && styles.pressed, !canDec && styles.stepDisabled]}>
         <Text style={styles.stepButtonText}>−</Text>
       </Pressable>
-      <Text style={styles.stepValue}>{label ?? String(value)}</Text>
+      <Text style={styles.stepValue} accessibilityLabel={`${name}: ${label ?? value}`}>
+        {label ?? String(value)}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name} artır`}
+        accessibilityState={{ disabled: !canInc }}
         disabled={!canInc}
         onPress={() => onChange(value + 1)}
         hitSlop={6}
@@ -153,7 +235,7 @@ export function ConfirmDialog({
   return (
     <View style={styles.dialogBackdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Pencereyi kapat" />
-      <View style={styles.dialog}>
+      <FadeIn pop style={styles.dialog}>
         <Text style={styles.dialogTitle}>{title}</Text>
         {message ? <Text style={styles.dialogMessage}>{message}</Text> : null}
         <View style={styles.dialogButtons}>
@@ -165,7 +247,7 @@ export function ConfirmDialog({
             style={styles.flex}
           />
         </View>
-      </View>
+      </FadeIn>
     </View>
   );
 }
@@ -180,23 +262,28 @@ const buttonVariants = StyleSheet.create({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.bg },
+  avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontWeight: '800' },
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceHigh, overflow: 'hidden' },
+  progressFill: { height: 8, borderRadius: 4 },
   button: {
-    minHeight: 48,
+    minHeight: 50,
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  buttonBig: { minHeight: 58, borderRadius: 16 },
+  buttonBig: { minHeight: 60, borderRadius: 18 },
   buttonText: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.75 },
   disabled: { opacity: 0.4 },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepButton: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: colors.surfaceHigh,
     borderWidth: 1,
     borderColor: colors.border,
@@ -210,33 +297,28 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.text,
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 26,
+    marginTop: 28,
     marginBottom: 10,
     minHeight: 30,
   },
-  sectionTitle: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-  },
+  sectionTitle: { color: colors.muted, fontSize: 13, fontWeight: '800', letterSpacing: 1.4 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
   },
   dialogBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: 'rgba(0,0,0,0.74)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -245,7 +327,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     backgroundColor: colors.surface,
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 20,

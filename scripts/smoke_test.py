@@ -143,8 +143,8 @@ def scenario():
             spies.append(name)
             shot("rol-casus")
         else:
-            here = seen[seen.index("MEKÂN") + 1]
-            assert location in (None, here), f"Oyuncular farklı mekân gördü: {location} / {here}"
+            here = seen[seen.index("GİZLİ KELİME") + 1]
+            assert location in (None, here), f"Oyuncular farklı kelime gördü: {location} / {here}"
             if location is None:
                 shot("rol-oyuncu")
             location = here

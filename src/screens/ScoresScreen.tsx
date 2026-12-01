@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Player, ranking, displayName } from '../game';
-import { Button, ConfirmDialog, Screen, colors } from '../ui';
+import { Player, displayName, ranking } from '../game';
+import { Avatar, Button, ConfirmDialog, FadeIn, Screen, colors } from '../ui';
 
 export type LastResult = {
   spiesWon: boolean;
@@ -17,6 +17,8 @@ type Props = {
   onSetup: () => void;
   onReset: () => void;
 };
+
+const MEDALS = ['🥇', '🥈', '🥉'];
 
 export function ScoresScreen({ players, lastResult, canStart, onNewRound, onSetup, onReset }: Props) {
   const [confirmReset, setConfirmReset] = useState(false);
@@ -41,7 +43,8 @@ export function ScoresScreen({ players, lastResult, canStart, onNewRound, onSetu
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Puan tablosu</Text>
         {lastResult ? (
-          <View style={[styles.banner, lastResult.spiesWon ? styles.bannerSpy : styles.bannerGood]}>
+          <FadeIn style={[styles.banner, lastResult.spiesWon ? styles.bannerSpy : styles.bannerGood]}>
+            <Text style={styles.bannerEmoji}>{lastResult.spiesWon ? '🕵️' : '🎉'}</Text>
             <Text style={styles.bannerText}>
               {lastResult.spiesWon
                 ? lastResult.scorerIds.length > 1
@@ -49,7 +52,7 @@ export function ScoresScreen({ players, lastResult, canStart, onNewRound, onSetu
                   : 'Casus kazandı: +1 puan'
                 : 'Oyuncular kazandı: casus puan alamadı'}
             </Text>
-          </View>
+          </FadeIn>
         ) : (
           <Text style={styles.subtitle}>Casus olarak kazanılan turlar puan getirir.</Text>
         )}
@@ -63,14 +66,21 @@ export function ScoresScreen({ players, lastResult, canStart, onNewRound, onSetu
           {rows.map(({ player, index, rank }) => {
             const scored = lastResult?.scorerIds.includes(player.id) ?? false;
             const leader = hasPoints && rank === 1;
+            const medal = hasPoints && player.score > 0 && rank <= MEDALS.length ? MEDALS[rank - 1] : null;
+            const name = displayName(player, index);
             return (
               <View key={player.id} style={[styles.row, styles.bodyRow, scored && styles.rowScored]}>
-                <Text style={[styles.rank, leader && styles.leader]}>{rank}</Text>
-                <Text style={[styles.name, leader && styles.leader]} numberOfLines={1}>
-                  {displayName(player, index)}
+                <Text style={[styles.rank, medal ? styles.medal : null]}>{medal ?? String(rank)}</Text>
+                <Avatar name={name} index={index} size={30} />
+                <Text style={[styles.name, styles.nameCell, leader && styles.leader]} numberOfLines={1}>
+                  {name}
                 </Text>
                 {scored ? <Text style={styles.plus}>+1</Text> : null}
-                <Text style={[styles.score, leader && styles.leader]}>{player.score}</Text>
+                <Text
+                  style={[styles.score, leader && styles.leader]}
+                  accessibilityLabel={`${name}: ${player.score} puan`}>
+                  {player.score}
+                </Text>
               </View>
             );
           })}
@@ -110,13 +120,23 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 16 },
   title: { color: colors.text, fontSize: 30, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 15, marginTop: 6 },
-  banner: { marginTop: 12, borderRadius: 14, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14 },
+  banner: {
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   bannerSpy: { borderColor: colors.spy, backgroundColor: colors.spyDark },
   bannerGood: { borderColor: colors.good, backgroundColor: colors.goodDark },
-  bannerText: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  bannerEmoji: { fontSize: 24 },
+  bannerText: { color: colors.text, fontSize: 16, fontWeight: '700', flex: 1 },
   table: {
     marginTop: 18,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -125,14 +145,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   headRow: { paddingVertical: 10, backgroundColor: colors.surfaceHigh },
   bodyRow: {
-    minHeight: 52,
+    minHeight: 56,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   rowScored: { backgroundColor: colors.spyDark },
   head: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 },
-  rank: { width: 34, color: colors.muted, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rank: { width: 36, color: colors.muted, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  medal: { fontSize: 20 },
   name: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
+  nameCell: { marginLeft: 10 },
   plus: { color: colors.spy, fontSize: 14, fontWeight: '800', marginRight: 10 },
   score: {
     minWidth: 48,

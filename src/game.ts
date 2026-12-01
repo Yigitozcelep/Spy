@@ -1,4 +1,4 @@
-import { CATEGORIES, Category } from './data/locations';
+import { CATEGORIES, Category } from './data/words';
 
 export type Player = {
   id: string;
@@ -22,7 +22,8 @@ export type Settings = {
 export type Round = {
   categoryId: string;
   categoryName: string;
-  location: string;
+  /** Casus dışındaki herkesin gördüğü gizli kelime. */
+  word: string;
   spyIds: string[];
   /** İlk soruyu soracak oyuncu. */
   firstPlayerId: string;
@@ -93,35 +94,45 @@ export function enabledCategories(settings: Settings, categories: Category[] = C
   return categories.filter(c => !settings.disabledCategoryIds.includes(c.id));
 }
 
-export function locationKey(categoryId: string, location: string): string {
-  return `${categoryId}/${location}`;
+export function categoryById(id: string, categories: Category[] = CATEGORIES): Category | undefined {
+  return categories.find(c => c.id === id);
+}
+
+export function wordKey(categoryId: string, word: string): string {
+  return `${categoryId}/${word}`;
+}
+
+/** Kayıttaki "çıkanlar" listesinden artık var olmayan kelimeleri ayıklar. */
+export function pruneUsed(used: readonly string[], categories: Category[] = CATEGORIES): string[] {
+  const valid = new Set(categories.flatMap(c => c.words.map(word => wordKey(c.id, word))));
+  return [...new Set(used)].filter(key => valid.has(key));
 }
 
 /**
- * Seçili kategorilerden, daha önce çıkmamış bir mekân seçer.
+ * Seçili kategorilerden, daha önce çıkmamış bir kelime seçer.
  * Hepsi çıktıysa liste sıfırlanır. Güncel "çıkanlar" listesini de döndürür.
  */
-export function pickLocation(
+export function pickWord(
   categories: Category[],
   used: readonly string[],
   rng: Rng = Math.random,
-): { category: Category; location: string; used: string[] } {
-  const all = categories.flatMap(category => category.locations.map(location => ({ category, location })));
+): { category: Category; word: string; used: string[] } {
+  const all = categories.flatMap(category => category.words.map(word => ({ category, word })));
   if (all.length === 0) {
     throw new Error('En az bir kategori seçilmeli');
   }
   const usedSet = new Set(used);
-  let pool = all.filter(x => !usedSet.has(locationKey(x.category.id, x.location)));
+  let pool = all.filter(x => !usedSet.has(wordKey(x.category.id, x.word)));
   let nextUsed = used.slice();
   if (pool.length === 0) {
-    // Seçili kategorilerdeki her mekân çıktı: yalnızca onları yeniden serbest bırak.
-    const selectedKeys = new Set(all.map(x => locationKey(x.category.id, x.location)));
+    // Seçili kategorilerdeki her kelime çıktı: yalnızca onları yeniden serbest bırak.
+    const selectedKeys = new Set(all.map(x => wordKey(x.category.id, x.word)));
     nextUsed = nextUsed.filter(key => !selectedKeys.has(key));
     pool = all;
   }
   const choice = pool[Math.floor(rng() * pool.length)];
-  nextUsed.push(locationKey(choice.category.id, choice.location));
-  return { category: choice.category, location: choice.location, used: nextUsed };
+  nextUsed.push(wordKey(choice.category.id, choice.word));
+  return { category: choice.category, word: choice.word, used: nextUsed };
 }
 
 export function createRound(
@@ -130,7 +141,7 @@ export function createRound(
   used: readonly string[],
   rng: Rng = Math.random,
 ): { round: Round; used: string[] } {
-  const picked = pickLocation(enabledCategories(settings), used, rng);
+  const picked = pickWord(enabledCategories(settings), used, rng);
   const spyCount = resolveSpyCount(players.length, settings, rng);
   const spyIds = shuffle(players, rng)
     .slice(0, spyCount)
@@ -140,7 +151,7 @@ export function createRound(
     round: {
       categoryId: picked.category.id,
       categoryName: picked.category.name,
-      location: picked.location,
+      word: picked.word,
       spyIds,
       firstPlayerId,
     },
@@ -194,8 +205,16 @@ export function sanitizePlayers(raw: unknown): Player[] {
   if (!Array.isArray(raw)) {
     return defaultPlayers();
   }
+  const seenIds = new Set<string>();
   const players = raw
-    .filter(p => p && typeof p.id === 'string')
+    .filter(p => {
+      // Kimliği olmayan ya da kimliği tekrar eden kayıtlar atılır.
+      if (!p || typeof p.id !== 'string' || seenIds.has(p.id)) {
+        return false;
+      }
+      seenIds.add(p.id);
+      return true;
+    })
     .slice(0, MAX_PLAYERS)
     .map(p => ({
       id: p.id as string,

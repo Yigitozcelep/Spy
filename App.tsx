@@ -8,6 +8,7 @@ import {
   applyResult,
   createRound,
   enabledCategories,
+  pruneUsed,
   sanitizePlayers,
   sanitizeSettings,
 } from './src/game';
@@ -20,11 +21,11 @@ import { loadJSON, saveJSON } from './src/storage';
 
 type ScreenName = 'setup' | 'reveal' | 'play' | 'result' | 'scores';
 
-const KEYS = { players: 'players', settings: 'settings', used: 'usedLocations' };
+const KEYS = { players: 'players', settings: 'settings', used: 'usedWords' };
 
 function loadUsed(): string[] {
   const raw = loadJSON<unknown>(KEYS.used);
-  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+  return Array.isArray(raw) ? pruneUsed(raw.filter((x): x is string => typeof x === 'string')) : [];
 }
 
 export default function App() {

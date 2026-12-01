@@ -1,17 +1,18 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { CATEGORIES } from '../data/locations';
+import { CATEGORIES, GROUPS } from '../data/words';
 import {
   MAX_PLAYERS,
   MAX_ROUND_MINUTES,
   MIN_PLAYERS,
   Player,
   Settings,
+  displayName,
   maxSpyCount,
   newPlayerId,
   randomSpyRange,
 } from '../game';
-import { Button, Card, Screen, SectionTitle, Stepper, colors } from '../ui';
+import { Avatar, Button, Card, FadeIn, Screen, SectionTitle, Stepper, colors } from '../ui';
 
 type Props = {
   players: Player[];
@@ -27,16 +28,15 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
   const spyMax = maxSpyCount(playerCount);
   const spyCount = Math.min(settings.spyCount, spyMax);
   const [randomMin, randomMax] = randomSpyRange(playerCount);
-  const enabledCount = CATEGORIES.length - settings.disabledCategoryIds.length;
-  const locationCount = CATEGORIES.filter(c => !settings.disabledCategoryIds.includes(c.id)).reduce(
-    (sum, c) => sum + c.locations.length,
-    0,
-  );
+  const disabled = settings.disabledCategoryIds;
+  const enabledCategories = CATEGORIES.filter(c => !disabled.includes(c.id));
+  const enabledCount = enabledCategories.length;
+  const wordCount = enabledCategories.reduce((sum, c) => sum + c.words.length, 0);
 
   const setPlayerCount = (next: number) => {
-    if (next > playerCount) {
+    if (next > playerCount && playerCount < MAX_PLAYERS) {
       onChangePlayers([...players, { id: newPlayerId(), name: '', score: 0 }]);
-    } else if (next < playerCount) {
+    } else if (next < playerCount && playerCount > MIN_PLAYERS) {
       onChangePlayers(players.slice(0, next));
     }
   };
@@ -46,23 +46,36 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
   };
 
   const removePlayer = (id: string) => {
-    onChangePlayers(players.filter(p => p.id !== id));
+    if (playerCount > MIN_PLAYERS) {
+      onChangePlayers(players.filter(p => p.id !== id));
+    }
   };
 
+  const setDisabled = (ids: string[]) => onChangeSettings({ ...settings, disabledCategoryIds: ids });
+
   const toggleCategory = (id: string) => {
-    const disabled = settings.disabledCategoryIds.includes(id)
-      ? settings.disabledCategoryIds.filter(x => x !== id)
-      : [...settings.disabledCategoryIds, id];
-    onChangeSettings({ ...settings, disabledCategoryIds: disabled });
+    setDisabled(disabled.includes(id) ? disabled.filter(x => x !== id) : [...disabled, id]);
+  };
+
+  /** Grubun tamamı açıksa hepsini kapatır, değilse hepsini açar. */
+  const toggleGroup = (groupId: string) => {
+    const ids = CATEGORIES.filter(c => c.groupId === groupId).map(c => c.id);
+    const allOn = ids.every(id => !disabled.includes(id));
+    setDisabled(allOn ? [...disabled, ...ids] : disabled.filter(id => !ids.includes(id)));
   };
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.hero}>
-          <Text style={styles.title}>SPY</Text>
-          <Text style={styles.subtitle}>Aranızda bir casus var. Mekânı bilmeyen kim?</Text>
-        </View>
+        <FadeIn style={styles.hero}>
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroEmoji}>🕵️</Text>
+          </View>
+          <View style={styles.heroText}>
+            <Text style={styles.title}>SPY</Text>
+            <Text style={styles.subtitle}>Aranızda bir casus var. Gizli kelimeyi bilmeyen kim?</Text>
+          </View>
+        </FadeIn>
 
         <SectionTitle
           right={
@@ -79,12 +92,12 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
         <Card style={styles.playerCard}>
           {players.map((player, index) => (
             <View key={player.id} style={[styles.playerRow, index > 0 && styles.rowDivider]}>
-              <Text style={styles.playerIndex}>{index + 1}</Text>
+              <Avatar name={displayName(player, index)} index={index} size={34} />
               <TextInput
                 value={player.name}
                 onChangeText={text => renamePlayer(player.id, text)}
                 placeholder={`Oyuncu ${index + 1}`}
-                placeholderTextColor={colors.muted}
+                placeholderTextColor={colors.faint}
                 style={styles.playerInput}
                 maxLength={18}
                 autoCorrect={false}
@@ -95,6 +108,7 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}. oyuncuyu çıkar`}
+                accessibilityState={{ disabled: playerCount <= MIN_PLAYERS }}
                 disabled={playerCount <= MIN_PLAYERS}
                 onPress={() => removePlayer(player.id)}
                 hitSlop={8}
@@ -109,7 +123,7 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
           ))}
         </Card>
 
-        <SectionTitle>CASUS SAYISI</SectionTitle>
+        <SectionTitle>CASUSLAR</SectionTitle>
         <Card>
           <View style={styles.settingRow}>
             <View style={styles.settingText}>
@@ -154,7 +168,7 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
               <Text style={styles.settingLabel}>Casus kategoriyi görsün</Text>
               <Text style={styles.settingHint}>
                 {settings.spySeesCategory
-                  ? 'Casus mekânı görmez, yalnızca kategoriyi görür'
+                  ? 'Casus kelimeyi görmez, yalnızca kategoriyi görür'
                   : 'Casus hiçbir ipucu görmez'}
               </Text>
             </View>
@@ -189,13 +203,15 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
             <View style={styles.categoryActions}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => onChangeSettings({ ...settings, disabledCategoryIds: [] })}
+                accessibilityLabel="Tüm kategorileri seç"
+                onPress={() => setDisabled([])}
                 hitSlop={8}>
                 <Text style={styles.link}>Tümü</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => onChangeSettings({ ...settings, disabledCategoryIds: CATEGORIES.map(c => c.id) })}
+                accessibilityLabel="Tüm kategorileri kaldır"
+                onPress={() => setDisabled(CATEGORIES.map(c => c.id))}
                 hitSlop={8}>
                 <Text style={styles.link}>Hiçbiri</Text>
               </Pressable>
@@ -203,30 +219,55 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
           }>
           KATEGORİLER
         </SectionTitle>
-        <View style={styles.chips}>
-          {CATEGORIES.map(category => {
-            const selected = !settings.disabledCategoryIds.includes(category.id);
-            return (
-              <Pressable
-                key={category.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={category.name}
-                onPress={() => toggleCategory(category.id)}
-                style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}>
-                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{category.name}</Text>
-                <Text style={[styles.chipCount, selected && styles.chipCountSelected]}>
-                  {category.locations.length}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
         <Text style={[styles.summary, enabledCount === 0 && styles.summaryWarning]}>
           {enabledCount === 0
             ? 'Başlamak için en az bir kategori seç.'
-            : `${enabledCount} kategori, ${locationCount} mekân oyunda.`}
+            : `${enabledCount} kategori, ${wordCount} kelime oyunda.`}
         </Text>
+
+        {GROUPS.map(group => {
+          const categories = CATEGORIES.filter(c => c.groupId === group.id);
+          const onCount = categories.filter(c => !disabled.includes(c.id)).length;
+          const allOn = onCount === categories.length;
+          return (
+            <Card key={group.id} style={styles.groupCard}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${group.name} grubu`}
+                onPress={() => toggleGroup(group.id)}
+                style={({ pressed }) => [styles.groupHeader, pressed && styles.pressed]}>
+                <Text style={styles.groupEmoji}>{group.emoji}</Text>
+                <Text style={styles.groupName}>{group.name}</Text>
+                <Text style={[styles.groupCount, onCount > 0 && styles.groupCountOn]}>
+                  {onCount}/{categories.length}
+                </Text>
+                <View
+                  style={[styles.checkbox, allOn && styles.checkboxOn, onCount > 0 && !allOn && styles.checkboxPartial]}>
+                  <Text style={[styles.checkboxMark, !allOn && styles.checkboxMarkPartial]}>
+                    {allOn ? '✓' : onCount > 0 ? '–' : ''}
+                  </Text>
+                </View>
+              </Pressable>
+              <View style={styles.chips}>
+                {categories.map(category => {
+                  const selected = !disabled.includes(category.id);
+                  return (
+                    <Pressable
+                      key={category.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={category.name}
+                      onPress={() => toggleCategory(category.id)}
+                      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}>
+                      <Text style={[styles.chipEmoji, !selected && styles.chipEmojiOff]}>{category.emoji}</Text>
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{category.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Card>
+          );
+        })}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -239,20 +280,25 @@ export function SetupScreen({ players, settings, onChangePlayers, onChangeSettin
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingBottom: 24 },
-  hero: { paddingTop: 22, paddingBottom: 2 },
-  title: { color: colors.accent, fontSize: 52, fontWeight: '900', letterSpacing: 10 },
-  subtitle: { color: colors.muted, fontSize: 15, marginTop: 2 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 22, paddingBottom: 2 },
+  heroBadge: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroEmoji: { fontSize: 40 },
+  heroText: { flex: 1 },
+  title: { color: colors.accent, fontSize: 46, fontWeight: '900', letterSpacing: 8, lineHeight: 52 },
+  subtitle: { color: colors.muted, fontSize: 14, lineHeight: 19, marginTop: 2 },
   playerCard: { paddingVertical: 4 },
-  playerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 54 },
+  playerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 12 },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   rowSpaced: { marginTop: 12, paddingTop: 12 },
-  playerIndex: {
-    width: 26,
-    color: colors.muted,
-    fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
   playerInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: 17, paddingVertical: 10, paddingHorizontal: 0 },
   removeButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   removeText: { color: colors.muted, fontSize: 16 },
@@ -264,25 +310,44 @@ const styles = StyleSheet.create({
   settingHint: { color: colors.muted, fontSize: 13, marginTop: 2 },
   categoryActions: { flexDirection: 'row', gap: 18 },
   link: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  summary: { color: colors.muted, fontSize: 13, marginBottom: 12 },
+  summaryWarning: { color: colors.spy },
+  groupCard: { marginBottom: 12 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, marginBottom: 10 },
+  groupEmoji: { fontSize: 20 },
+  groupName: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '800' },
+  groupCount: { color: colors.faint, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  groupCountOn: { color: colors.accent },
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  checkboxPartial: { borderColor: colors.accent },
+  checkboxMark: { color: colors.onAccent, fontSize: 15, fontWeight: '900', lineHeight: 18 },
+  checkboxMarkPartial: { color: colors.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bg,
   },
-  chipSelected: { backgroundColor: colors.surfaceHigh, borderColor: colors.accent },
-  chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  chipSelected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  chipEmoji: { fontSize: 15 },
+  chipEmojiOff: { opacity: 0.35 },
+  chipText: { color: colors.faint, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   chipTextSelected: { color: colors.text },
-  chipCount: { color: colors.border, fontSize: 12, fontWeight: '700' },
-  chipCountSelected: { color: colors.accent },
-  summary: { color: colors.muted, fontSize: 13, marginTop: 12 },
-  summaryWarning: { color: colors.spy },
   footer: {
     flexDirection: 'row',
     gap: 10,
