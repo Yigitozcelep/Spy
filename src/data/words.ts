@@ -442,7 +442,7 @@ export const CATEGORIES: Category[] = [
       Brad Pitt, Leonardo DiCaprio, Tom Cruise, Johnny Depp, Will Smith, Angelina Jolie, Jackie Chan, Bruce Lee, Arnold Schwarzenegger, Sylvester Stallone,
       Jean-Claude Van Damme, Al Pacino, Robert De Niro, Morgan Freeman, Tom Hanks, Jim Carrey, Charlie Chaplin, Marilyn Monroe, Scarlett Johansson, Julia Roberts,
       Keanu Reeves, Vin Diesel, Dwayne Johnson, Jason Statham, Robert Downey Jr., Mel Gibson, Bruce Willis, Nicolas Cage, Emma Watson, Megan Fox,
-      Jennifer Aniston, Adam Sandler, Eddie Murphy, Steven Seagal, Chuck Norris, Clint Eastwood, Antonio Banderas, Rowan Atkinson, Kim Kardashian, Monica Bellucci
+      Jennifer Aniston, Adam Sandler, Eddie Murphy, Steven Seagal, Chuck Norris, Clint Eastwood, Antonio Banderas, George Clooney, Kim Kardashian, Monica Bellucci
     `),
   },
   {
