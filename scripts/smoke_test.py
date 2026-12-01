@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Emülatörde uçtan uca duman testi: APK'yı kurar, bir tur oynar, kaydı doğrular.
 
-Kullanım: python3 scripts/smoke_test.py spy.apk   (adb'ye bağlı bir cihaz/emülatör gerekir)
+Kullanım: python3 scripts/smoke_test.py spy.apk [--print-screens]
+(adb'ye bağlı bir cihaz/emülatör gerekir)
 """
+import base64
 import os
 import re
 import subprocess
@@ -79,8 +81,16 @@ def shot(name):
     global shot_no
     shot_no += 1
     os.makedirs(OUT, exist_ok=True)
+    png = adb("exec-out", "screencap", "-p")
     with open(f"{OUT}/{shot_no:02d}-{name}.png", "wb") as f:
-        f.write(adb("exec-out", "screencap", "-p"))
+        f.write(png)
+    if "--print-screens" in sys.argv:
+        # Eserleri indiremeyen ortamlar için: ekran görüntüsünü günlüğe base64 olarak yaz.
+        data = base64.b64encode(png).decode()
+        print(f"SHOT-BEGIN {shot_no:02d}-{name}")
+        for i in range(0, len(data), 8000):
+            print("SHOT-DATA " + data[i : i + 8000])
+        print("SHOT-END", flush=True)
 
 
 def launch():
